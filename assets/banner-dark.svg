@@ -154,30 +154,30 @@
 <circle cx="656.4" cy="195.0" r="5" fill="#a3e635" opacity="0">
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.52;0.58;0.92;0.99;1" dur="3.0s" begin="-0.00s" repeatCount="indefinite"/>
 </circle>
-<text x="717" y="134" text-anchor="middle" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#ecfdf5">Decision Model</text>
-<text x="717" y="194" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" fill="#8fb8a4">keyword · embed · domain</text>
+<text x="717" y="134" text-anchor="middle" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#ecfdf5">Decision Model</text>
+<text x="717" y="246" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" fill="#8fb8a4">keyword · embed · domain</text>
 <text x="717" y="172" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="28" font-weight="700" fill="#a3e635" opacity="0">p = 0.82
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1400;0.1600;0.2425;0.2500;1" dur="12.0s" begin="0.00s" repeatCount="indefinite"/>
 </text>
-<text x="717" y="252" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">code → Qwen3-Coder · 3.1 ms
+<text x="717" y="270" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">code → Qwen3-Coder · 3.1 ms
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1500;0.1700;0.2425;0.2500;1" dur="12.0s" begin="0.00s" repeatCount="indefinite"/>
 </text>
 <text x="717" y="172" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="28" font-weight="700" fill="#a3e635" opacity="0">p = 0.84
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1400;0.1600;0.2425;0.2500;1" dur="12.0s" begin="3.00s" repeatCount="indefinite"/>
 </text>
-<text x="717" y="252" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">reasoning → DeepSeek-R1 · 2.8 ms
+<text x="717" y="270" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">reasoning → DeepSeek-R1 · 2.8 ms
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1500;0.1700;0.2425;0.2500;1" dur="12.0s" begin="3.00s" repeatCount="indefinite"/>
 </text>
 <text x="717" y="172" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="28" font-weight="700" fill="#a3e635" opacity="0">p = 0.91
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1400;0.1600;0.2425;0.2500;1" dur="12.0s" begin="6.00s" repeatCount="indefinite"/>
 </text>
-<text x="717" y="252" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">vision → Qwen2.5-VL · 4.0 ms
+<text x="717" y="270" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">vision → Qwen2.5-VL · 4.0 ms
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1500;0.1700;0.2425;0.2500;1" dur="12.0s" begin="6.00s" repeatCount="indefinite"/>
 </text>
 <text x="717" y="172" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="28" font-weight="700" fill="#a3e635" opacity="0">p = 0.89
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1400;0.1600;0.2425;0.2500;1" dur="12.0s" begin="9.00s" repeatCount="indefinite"/>
 </text>
-<text x="717" y="252" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">small model is enough · cost −38%
+<text x="717" y="270" text-anchor="middle" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" fill="#8fb8a4" opacity="0">small model is enough · cost −38%
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1500;0.1700;0.2425;0.2500;1" dur="12.0s" begin="9.00s" repeatCount="indefinite"/>
 </text>
 <rect x="884" y="42" width="208" height="50" rx="10" fill="#07231a" stroke="#23573d" stroke-width="1.2"/>
