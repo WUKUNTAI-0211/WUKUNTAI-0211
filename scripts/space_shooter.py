@@ -5,7 +5,7 @@ Usage: python scripts/space_shooter.py [--user LOGIN] [--output PATH]
 The ship is a router: it sweeps the contribution graph left to right,
 classifies/selects each lit cell with a beam, and clears the graph in
 about 13 seconds, ending on the owner's name. Palette matches the
-profile banner (#0b0d1a ink, #7c5cf0 violet, #5eead4 teal).
+profile banner (#04120b ink, #34d399 emerald, #a3e635 lime).
 
 Contribution data comes from the GitHub GraphQL API when GITHUB_TOKEN
 is set (as in Actions), falling back to the public contributions
@@ -43,9 +43,9 @@ FPS = 12
 DURATION = 15.0
 FRAMES = int(FPS * DURATION)
 
-INK = (11, 13, 26)
-VIOLET = (124, 92, 240)
-TEAL = (94, 234, 212)
+INK = (4, 18, 11)
+VIOLET = (52, 211, 153)  # emerald, matches banner
+TEAL = (163, 230, 53)  # lime, matches banner
 LILAC = (196, 181, 253)
 LEVEL_COLOR = {
     1: (20, 83, 45),
