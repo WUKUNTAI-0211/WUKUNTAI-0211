@@ -9,7 +9,7 @@ OpenCode) sends a prompt; the decision model scores every candidate
 model, shows its confidence and decision latency, and routes the
 request to the winner — including sending simple work to a small edge
 model when that is enough. Engine status and SLO sit along the bottom,
-and two measured before/after numbers anchor the identity block.
+and a quiet specialty line anchors the identity block.
 
 Animation is SMIL, which GitHub renders inside <img>. Fonts fall back
 to system fonts because an SVG loaded as an image cannot fetch web
@@ -60,7 +60,6 @@ REQUESTS = [
      "small model is enough · cost −38%"),
 ]
 SIGNALS = ["keyword", "embed", "domain"]
-PROOF = [("501 → 17 ms", "keyword matching"), ("0.9 µs", "decision record")]
 
 SRC_X0, SRC_X1 = 420, 540
 SRC_YS = [104, 152, 200]
@@ -124,21 +123,16 @@ def draw(t):
 <rect x="1" y="1" width="{W-2}" height="{H-2}" rx="18" fill="none" stroke="{t['border']}" stroke-width="1.5"/>
 
 <!-- identity -->
-<rect x="52" y="56" width="30" height="3" rx="1.5" fill="{t['accent']}"/>
-<text x="50" y="118" font-family="{SANS}" font-size="52" font-weight="700" fill="{t['ink']}" letter-spacing="-0.5">Kurtis Wu</text>
-<text x="52" y="156" font-family="{SANS}" font-size="26" font-weight="600" fill="{t['sub']}">Semantic Model Routing</text>
-<text x="52" y="188" font-family="{SANS}" font-size="15" fill="{t['muted']}">Maintainer · vLLM Semantic Router</text>
-<text x="52" y="210" font-family="{SANS}" font-size="15" fill="{t['muted']}">Associate Researcher · Delta Electronics</text>
+<rect x="52" y="68" width="30" height="3" rx="1.5" fill="{t['accent']}"/>
+<text x="50" y="132" font-family="{SANS}" font-size="52" font-weight="700" fill="{t['ink']}" letter-spacing="-0.5">Kurtis Wu</text>
+<text x="52" y="172" font-family="{SANS}" font-size="26" font-weight="600" fill="{t['sub']}">Semantic Model Routing</text>
+<text x="52" y="206" font-family="{SANS}" font-size="15" fill="{t['muted']}">Maintainer · vLLM Semantic Router</text>
+<text x="52" y="230" font-family="{SANS}" font-size="15" fill="{t['muted']}">Associate Researcher · Delta Electronics</text>
 ''']
 
-    chip_x = 50
-    for value, label in PROOF:
-        chip_w = 150 if len(value) > 8 else 128
-        o.append(f'''<rect x="{chip_x}" y="236" width="{chip_w}" height="46" rx="10" fill="{t['chip']}" stroke="{t['line']}" stroke-width="1.1"/>
-<text x="{chip_x + 13}" y="257" font-family="{MONO}" font-size="15" font-weight="700" fill="{t['hot']}">{value}</text>
-<text x="{chip_x + 13}" y="273" font-family="{SANS}" font-size="10.5" fill="{t['muted']}">{label}</text>
-''')
-        chip_x += chip_w + 12
+    o.append(f"""<line x1="52" y1="248" x2="120" y2="248" stroke="{t['line']}" stroke-width="1"/>
+<text x="52" y="270" font-family="{MONO}" font-size="12.5" fill="{t['muted']}" letter-spacing="1">routing · calibration · serving</text>
+""")
 
     o.append(f'''
 <!-- column labels -->
