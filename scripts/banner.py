@@ -17,6 +17,7 @@ fonts. Probabilities and latencies are illustrative scene values.
 """
 
 import argparse
+import math
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -27,16 +28,16 @@ MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
 
 THEMES = {
     "dark": dict(
-        bg0="#0b0d1a", bg1="#171a3d", border="#2a2e55", ink="#f1f0ff",
-        sub="#c4b5fd", muted="#8b8fb5", line="#353a68", accent="#a78bfa",
-        hot="#5eead4", box="#13163a", chip="#1b1f48", track="#262a55",
-        grid="#ffffff", grid_op="0.05",
+        bg0="#04120b", bg1="#0a2417", border="#1d4630", ink="#ecfdf5",
+        sub="#6ee7b7", muted="#8fb8a4", line="#23573d", accent="#34d399",
+        hot="#a3e635", box="#07231a", chip="#0a2e20", track="#123d2a",
+        grid="#ffffff", grid_op="0.04",
     ),
     "light": dict(
-        bg0="#fbfaff", bg1="#eeeafd", border="#dcd6f5", ink="#15132b",
-        sub="#5b43c9", muted="#6b6890", line="#cfc8ef", accent="#6d4fe0",
-        hot="#0f9488", box="#ffffff", chip="#f3f0ff", track="#e7e2fb",
-        grid="#4c3fa0", grid_op="0.08",
+        bg0="#f7fdf9", bg1="#e2f5e9", border="#bfe6cf", ink="#0b2417",
+        sub="#047857", muted="#5b7a68", line="#b9dfc9", accent="#059669",
+        hot="#65a30d", box="#ffffff", chip="#ecf8f0", track="#d7efe0",
+        grid="#065f46", grid_op="0.07",
     ),
 }
 
@@ -63,7 +64,7 @@ PROOF = [("501 → 17 ms", "keyword matching"), ("0.9 µs", "decision record")]
 
 SRC_X0, SRC_X1 = 420, 540
 SRC_YS = [104, 152, 200]
-RTR_X0, RTR_X1 = 606, 828
+RTR_X0, RTR_X1 = 647, 787
 RTR_Y0, RTR_Y1 = 84, 236
 MID_Y = (RTR_Y0 + RTR_Y1) // 2
 CARD_X0, CARD_X1 = 884, 1092
@@ -111,10 +112,6 @@ def draw(t):
   <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="{t['accent']}"/><stop offset="1" stop-color="{t['hot']}"/>
   </linearGradient>
-  <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="{t['accent']}" stop-opacity="0.30"/>
-    <stop offset="1" stop-color="{t['accent']}" stop-opacity="0"/>
-  </radialGradient>
   <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
     <circle cx="1" cy="1" r="1" fill="{t['grid']}" fill-opacity="{t['grid_op']}"/>
   </pattern>
@@ -187,28 +184,38 @@ def draw(t):
 ''')
 
     cx = (RTR_X0 + RTR_X1) // 2
-    o.append(f'''<ellipse cx="{cx}" cy="{MID_Y}" rx="150" ry="104" fill="url(#halo)" opacity="0.85"/>
-<rect x="{RTR_X0}" y="{RTR_Y0}" width="{RTR_X1-RTR_X0}" height="{RTR_Y1-RTR_Y0}" rx="14" fill="{t['box']}" stroke="{t['accent']}" stroke-width="1.6"/>
-<text x="{cx}" y="{RTR_Y0+28}" text-anchor="middle" font-family="{SANS}" font-size="16" font-weight="700" fill="{t['ink']}">Decision Model</text>
-''')
-    pill_w, gap = 62, 6
-    px0 = cx - (3 * pill_w + 2 * gap) // 2
-    for s, name in enumerate(SIGNALS):
-        x = px0 + s * (pill_w + gap)
-        on0, on1 = .32 + s * .09, .37 + s * .09
-        o.append(f'''<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="20" rx="10" fill="none" stroke="{t['line']}" stroke-width="1"/>
-<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="20" rx="10" fill="{t['accent']}" fill-opacity="0.25" stroke="{t['accent']}" stroke-width="1" opacity="0">
+    cy, r_out, r_ring = MID_Y, 70, 56
+    o.append(f'<circle cx="{cx}" cy="{cy}" r="{r_out}" fill="{t["box"]}" stroke="{t["accent"]}" stroke-width="1.6"/>\n')
+    for a in range(0, 360, 30):
+        rad = math.radians(a)
+        x1, y1 = cx + 63 * math.cos(rad), cy + 63 * math.sin(rad)
+        x2, y2 = cx + 67 * math.cos(rad), cy + 67 * math.sin(rad)
+        o.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{t["line"]}" stroke-width="1.4"/>\n')
+    circ = 2 * math.pi * r_ring
+    o.append(f"""<circle cx="{cx}" cy="{cy}" r="{r_ring}" fill="none" stroke="{t['track']}" stroke-width="7"/>
+<circle cx="{cx}" cy="{cy}" r="{r_ring}" fill="none" stroke="url(#bar)" stroke-width="7" stroke-linecap="round" stroke-dasharray="{circ*0.25:.1f} {circ*0.75:.1f}" opacity="0" transform="rotate(-90 {cx} {cy})">
+  <animateTransform attributeName="transform" type="rotate" values="-90 {cx} {cy};-90 {cx} {cy};270 {cx} {cy};270 {cx} {cy}" keyTimes="0;0.3;0.68;1" calcMode="spline" keySplines="0 0 1 1;0.45 0 0.25 1;0 0 1 1" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.28;0.34;0.72;0.84;1" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
+</circle>
+""")
+    for s_idx, (name, ang) in enumerate(zip(SIGNALS, (-90, 30, 150))):
+        rad = math.radians(ang)
+        x, y = cx + r_out * math.cos(rad), cy + r_out * math.sin(rad)
+        on0, on1 = .32 + s_idx * .1, .38 + s_idx * .1
+        o.append(f"""<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{t['box']}" stroke="{t['line']}" stroke-width="1.2"/>
+<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{t['hot']}" opacity="0">
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{on0:.2f};{on1:.2f};0.92;0.99;1" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
-</rect>
-<text x="{x + pill_w // 2}" y="{RTR_Y0+54}" text-anchor="middle" font-family="{MONO}" font-size="10.5" fill="{t['sub']}">{name}</text>
-''')
-    o.append(f'<line x1="{RTR_X0+14}" y1="{RTR_Y0+76}" x2="{RTR_X1-14}" y2="{RTR_Y0+76}" stroke="{t["line"]}" stroke-width="1"/>\n')
+</circle>
+""")
+    o.append(f"""<text x="{cx}" y="{cy-26}" text-anchor="middle" font-family="{SANS}" font-size="14.5" font-weight="700" fill="{t['ink']}">Decision Model</text>
+<text x="{cx}" y="{cy+34}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="{t['muted']}">keyword · embed · domain</text>
+""")
     for i, (_, _, scores, note) in enumerate(REQUESTS):
         conf = max(scores)
-        o.append(f'''<text x="{cx}" y="{RTR_Y0+118}" text-anchor="middle" font-family="{MONO}" font-size="30" font-weight="700" fill="{t['hot']}" opacity="0">p = {conf:.2f}
+        o.append(f'''<text x="{cx}" y="{cy+12}" text-anchor="middle" font-family="{MONO}" font-size="28" font-weight="700" fill="{t['hot']}" opacity="0">p = {conf:.2f}
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.56)};{k(.64)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
-<text x="{cx}" y="{RTR_Y0+140}" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" opacity="0">{escape(note)}
+<text x="{cx}" y="252" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" opacity="0">{escape(note)}
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.6)};{k(.68)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
 ''')
