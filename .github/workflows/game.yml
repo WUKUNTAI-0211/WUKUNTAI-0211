@@ -1,7 +1,8 @@
 name: space-shooter
 
-# Redraws the contribution-graph space shooter at assets/space-shooter.gif.
-# The action amends its own previous commit, so history does not grow daily.
+# Redraws the contribution-graph space shooter at assets/space-shooter.gif
+# with scripts/space_shooter.py. The workflow amends its own previous
+# commit, so history does not grow daily.
 on:
   schedule:
     - cron: "0 18 * * *" # daily, 02:00 Taiwan time
@@ -10,19 +11,44 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: space-shooter
+  cancel-in-progress: false
+
 jobs:
   update-game:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 2
 
-      - uses: czl9707/gh-space-shooter@v2.0.5
+      - uses: actions/setup-python@v6
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          output-path: assets/space-shooter.gif
-          strategy: random
-          fps: 25
-          commit-message: "chore: redraw contribution space shooter"
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install --quiet pillow
+
+      - name: Redraw space shooter
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/space_shooter.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/space-shooter.gif
+          if git diff --cached --quiet; then
+            echo "GIF unchanged; nothing to commit."
+            exit 0
+          fi
+          if [ "$(git log -1 --pretty=%s)" = "chore: redraw contribution space shooter" ]; then
+            git commit --amend --no-edit
+            git push --force-with-lease
+          else
+            git commit -m "chore: redraw contribution space shooter"
+            git push
+          fi
