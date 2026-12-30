@@ -28,8 +28,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Pillow
-        run: pip install --quiet pillow
+      - name: Install Pillow and ffmpeg
+        run: |
+          pip install --quiet pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
 
       - name: Redraw space shooter
         env:
