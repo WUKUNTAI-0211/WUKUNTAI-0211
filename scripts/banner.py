@@ -201,15 +201,15 @@ def draw(t):
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{on0:.2f};{on1:.2f};0.92;0.99;1" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
 </circle>
 """)
-    o.append(f"""<text x="{cx}" y="{cy-26}" text-anchor="middle" font-family="{SANS}" font-size="14.5" font-weight="700" fill="{t['ink']}">Decision Model</text>
-<text x="{cx}" y="{cy+34}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="{t['muted']}">keyword · embed · domain</text>
+    o.append(f"""<text x="{cx}" y="{cy-26}" text-anchor="middle" font-family="{SANS}" font-size="13.5" font-weight="700" fill="{t['ink']}">Decision Model</text>
+<text x="{cx}" y="{cy+86}" text-anchor="middle" font-family="{MONO}" font-size="10.5" fill="{t['muted']}">keyword · embed · domain</text>
 """)
     for i, (_, _, scores, note) in enumerate(REQUESTS):
         conf = max(scores)
         o.append(f'''<text x="{cx}" y="{cy+12}" text-anchor="middle" font-family="{MONO}" font-size="28" font-weight="700" fill="{t['hot']}" opacity="0">p = {conf:.2f}
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.56)};{k(.64)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
-<text x="{cx}" y="252" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" opacity="0">{escape(note)}
+<text x="{cx}" y="270" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" opacity="0">{escape(note)}
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.6)};{k(.68)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
 ''')
