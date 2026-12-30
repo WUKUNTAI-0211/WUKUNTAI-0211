@@ -21,7 +21,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 W, H = 1120, 320
-SLOT = 2.5                      # seconds per request
+SLOT = 3.0                      # seconds per request
 SANS = "Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
 
@@ -118,10 +118,6 @@ def draw(t):
   <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
     <circle cx="1" cy="1" r="1" fill="{t['grid']}" fill-opacity="{t['grid_op']}"/>
   </pattern>
-  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-    <feGaussianBlur stdDeviation="2.6" result="b"/>
-    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
   <clipPath id="frame"><rect x="1" y="1" width="{W-2}" height="{H-2}" rx="18"/></clipPath>
 </defs>
 <g clip-path="url(#frame)">
@@ -171,29 +167,27 @@ def draw(t):
         o.append(f'''<rect x="{SRC_X0}" y="{y-16}" width="{SRC_X1-SRC_X0}" height="32" rx="16" fill="none" stroke="{t['accent']}" stroke-width="2" opacity="0">
   <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.34)};{k(.5)};1" {anim(i)}/>
 </rect>
-<path d="{intake(s_)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
+<path d="{intake(s_)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0">
   <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.06)};{k(.3)};{k(.46)};1" {anim(i)}/>
 </path>
-<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
-  <animateMotion path="{intake(s_)}" keyPoints="0;0;1;1" keyTimes="0;{k(.04)};{k(.3)};1" calcMode="linear" {anim(i)}/>
+<circle r="5" fill="{t['hot']}" opacity="0">
+  <animateMotion path="{intake(s_)}" keyPoints="0;0;1;1" keyTimes="0;{k(.04)};{k(.3)};1" calcMode="spline" keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1" {anim(i)}/>
   <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.29)};{k(.31)};1" {anim(i)}/>
 </circle>
 <text x="{(RTR_X0+RTR_X1)//2}" y="{RTR_Y0-16}" text-anchor="middle" font-family="{MONO}" font-size="13" fill="{t['ink']}" opacity="0">“{escape(prompt)}”
   <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.2)};{k(.3)};{k(.94)};{k(1.0)};1" {anim(i)}/>
 </text>
-<path d="{branch(winner)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.66)};{k(.74)};{k(.96)};{k(1.18)};1" {anim(i)}/>
+<path d="{branch(winner)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.7)};{k(.78)};{k(.98)};{k(1.15)};1" {anim(i)}/>
 </path>
-<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
-  <animateMotion path="{branch(winner)}" keyPoints="0;0;1;1" keyTimes="0;{k(.68)};{k(.96)};1" calcMode="linear" {anim(i)}/>
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.67)};{k(.69)};{k(.96)};{k(.98)};1" {anim(i)}/>
+<circle r="5" fill="{t['hot']}" opacity="0">
+  <animateMotion path="{branch(winner)}" keyPoints="0;0;1;1" keyTimes="0;{k(.72)};{k(.98)};1" calcMode="spline" keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1" {anim(i)}/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.71)};{k(.73)};{k(.98)};{k(1.0)};1" {anim(i)}/>
 </circle>
 ''')
 
     cx = (RTR_X0 + RTR_X1) // 2
-    o.append(f'''<ellipse cx="{cx}" cy="{MID_Y}" rx="150" ry="104" fill="url(#halo)">
-  <animate attributeName="opacity" values="0.5;1;0.5" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
-</ellipse>
+    o.append(f'''<ellipse cx="{cx}" cy="{MID_Y}" rx="150" ry="104" fill="url(#halo)" opacity="0.85"/>
 <rect x="{RTR_X0}" y="{RTR_Y0}" width="{RTR_X1-RTR_X0}" height="{RTR_Y1-RTR_Y0}" rx="14" fill="{t['box']}" stroke="{t['accent']}" stroke-width="1.6"/>
 <text x="{cx}" y="{RTR_Y0+28}" text-anchor="middle" font-family="{SANS}" font-size="16" font-weight="700" fill="{t['ink']}">Decision Model</text>
 ''')
@@ -222,12 +216,13 @@ def draw(t):
     for j, (name, tag) in enumerate(ENGINES):
         y0 = card_cy(j) - CARD_H // 2
         widths = [round(BAR_W * REQUESTS[i][2][j]) for i in range(n)]
-        vals, times = [widths[0]], [0.0]
+        vals, times = [], []
         for i in range(n):
-            nxt = widths[(i + 1) % n]
-            vals += [widths[i], nxt]
-            times += [(i + 1) * f - 0.02 * f,
-                      min((i + 1) * f + 0.06 * f, 1.0)]
+            prev = widths[i - 1]
+            vals += [prev, prev, widths[i]]
+            times += [i * f, i * f + 0.35 * f, i * f + 0.65 * f]
+        vals.append(widths[-1])
+        times.append(1.0)
         vals_s = ";".join(str(v) for v in vals)
         times_s = ";".join(f"{v:.4f}" for v in times)
         splines = ";".join(["0.4 0 0.2 1"] * (len(vals) - 1))
@@ -243,7 +238,7 @@ def draw(t):
             winner = max(range(len(ENGINES)),
                          key=lambda m: REQUESTS[i][2][m]) == j
             o.append(f'''<text x="{CARD_X1-14}" y="{y0+20}" text-anchor="end" font-family="{MONO}" font-size="13" font-weight="700" fill="{t['hot'] if winner else t['muted']}" opacity="0">{REQUESTS[i][2][j]:.2f}
-  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.1)};{k(.97)};{k(1.0)};1" {anim(i)}/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.5)};{k(.62)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
 ''')
             if winner:
