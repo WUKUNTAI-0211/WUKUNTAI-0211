@@ -252,7 +252,7 @@ class Scene:
                     d.rounded_rectangle([S(cx - half - 3), S(cy - half - 3),
                                          S(cx + half + 3), S(cy + half + 3)],
                                         radius=S(5), outline=VIOLET + (230,), width=S(2))
-                if half > 0.5:
+                if half > 3:
                     d.rounded_rectangle([S(cx - half), S(cy - half),
                                          S(cx + half), S(cy + half)],
                                         radius=S(3), fill=LEVEL_COLOR[level])
