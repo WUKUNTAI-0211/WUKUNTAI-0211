@@ -1,22 +1,27 @@
 """Draw the animated profile banner in light and dark themes.
 
 Usage: python scripts/banner.py   (writes assets/banner-light.svg and assets/banner-dark.svg)
+       python scripts/banner.py --preview-at 3.7 --out-dir /tmp
+           (same SVGs with animation shifted, for rendering a still frame)
 
-Scene: a coding agent (Claude Code, Codex or OpenCode) sends a prompt,
-vLLM Semantic Router lights up the signals it checks (keyword, embedding,
-domain), decides which model should answer, and sends the request there.
-Each model is served by a different engine and carries a live load bar,
-because the router also weighs in-flight load.
+Scene: a live decision console. A coding agent (Claude Code, Codex or
+OpenCode) sends a prompt; the decision model scores every candidate
+model, shows its confidence and decision latency, and routes the
+request to the winner — including sending simple work to a small edge
+model when that is enough. Engine status and SLO sit along the bottom,
+and two measured before/after numbers anchor the identity block.
 
-Animation is SMIL, which GitHub renders inside <img>. Fonts fall back to
-system fonts because an SVG loaded as an image cannot fetch web fonts.
+Animation is SMIL, which GitHub renders inside <img>. Fonts fall back
+to system fonts because an SVG loaded as an image cannot fetch web
+fonts. Probabilities and latencies are illustrative scene values.
 """
 
+import argparse
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 W, H = 1120, 320
-SLOT = 2.0                      # seconds per request
+SLOT = 2.5                      # seconds per request
 SANS = "Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
 
@@ -35,68 +40,79 @@ THEMES = {
     ),
 }
 
-# agent harnesses that send requests through the router
 SOURCES = ["Claude Code", "Codex", "OpenCode"]
-# prompt, decision shown in the router, model card index; source cycles
-REQUESTS = [
-    ("fix the failing Go test", "code → Qwen3-Coder", 0),
-    ("prove √2 is irrational", "reasoning → DeepSeek-R1", 1),
-    ("what's in this image?", "vision → Qwen2.5-VL", 2),
-    ("summarize this email", "simple → Llama-3.2", 3),
-]
-SOURCE_OF = [0, 1, 2, 0]
-# model, engine · tier, resting load (0..1)
 ENGINES = [
-    ("Qwen3-Coder-30B", "vLLM · data center", 0.35),
-    ("DeepSeek-R1", "SGLang · data center", 0.55),
-    ("Qwen2.5-VL-7B", "TensorRT-LLM · cloud", 0.25),
-    ("Llama-3.2-3B", "Ollama · edge", 0.15),
+    ("Qwen3-Coder-30B", "vLLM · data center"),
+    ("DeepSeek-R1", "SGLang · data center"),
+    ("Qwen2.5-VL-7B", "TensorRT-LLM · cloud"),
+    ("Llama-3.2-3B", "Ollama · edge"),
+]
+# prompt, source index, candidate probabilities, decision note
+REQUESTS = [
+    ("fix the failing Go test", 0, [0.82, 0.11, 0.02, 0.05],
+     "code → Qwen3-Coder · 3.1 ms"),
+    ("prove √2 is irrational", 1, [0.09, 0.84, 0.01, 0.06],
+     "reasoning → DeepSeek-R1 · 2.8 ms"),
+    ("what's in this image?", 2, [0.03, 0.02, 0.91, 0.04],
+     "vision → Qwen2.5-VL · 4.0 ms"),
+    ("summarize this email", 0, [0.07, 0.03, 0.01, 0.89],
+     "small model is enough · cost −38%"),
 ]
 SIGNALS = ["keyword", "embed", "domain"]
+PROOF = [("501 → 17 ms", "keyword matching"), ("0.9 µs", "decision record")]
 
-SRC_X0, SRC_X1 = 434, 552
-SRC_YS = [112, 160, 208]
-RTR_X0, RTR_X1 = 640, 816
-RTR_Y0, RTR_Y1 = 108, 212
+SRC_X0, SRC_X1 = 420, 540
+SRC_YS = [104, 152, 200]
+RTR_X0, RTR_X1 = 606, 828
+RTR_Y0, RTR_Y1 = 84, 236
 MID_Y = (RTR_Y0 + RTR_Y1) // 2
-CARD_X0, CARD_X1 = 890, 1090
-CARD_H, CARD_GAP, CARD_TOP = 48, 12, 46
+CARD_X0, CARD_X1 = 884, 1092
+CARD_H, CARD_GAP, CARD_TOP = 50, 10, 42
 BAR_W = CARD_X1 - CARD_X0 - 28
 
+BEGIN_SHIFT = 0.0
 
-def card_cy(i: int) -> int:
+
+def card_cy(i):
     return CARD_TOP + i * (CARD_H + CARD_GAP) + CARD_H // 2
 
 
-def branch(i: int) -> str:
+def branch(i):
     y = card_cy(i)
-    return (f"M{RTR_X1},{MID_Y} C{RTR_X1 + 50},{MID_Y} "
-            f"{CARD_X0 - 50},{y} {CARD_X0},{y}")
+    return (f"M{RTR_X1},{MID_Y} C{RTR_X1 + 28},{MID_Y} "
+            f"{CARD_X0 - 28},{y} {CARD_X0},{y}")
 
 
-def intake(s: int) -> str:
+def intake(s):
     y = SRC_YS[s]
-    return (f"M{SRC_X1},{y} C{SRC_X1 + 50},{y} "
-            f"{RTR_X0 - 50},{MID_Y} {RTR_X0},{MID_Y}")
+    return (f"M{SRC_X1},{y} C{SRC_X1 + 33},{y} "
+            f"{RTR_X0 - 33},{MID_Y} {RTR_X0},{MID_Y}")
 
 
-def draw(t: dict) -> str:
-    cycle = SLOT * len(REQUESTS)
+def draw(t):
+    n = len(REQUESTS)
+    cycle = SLOT * n
+    f = 1 / n
+    k = lambda x: f"{x * f:.4f}"  # noqa: E731
 
-    def anim(i: int) -> str:
-        return f'dur="{cycle}s" begin="{i * SLOT:.2f}s" repeatCount="indefinite"'
+    def anim(i):
+        return (f'dur="{cycle}s" begin="{i * SLOT + BEGIN_SHIFT:.2f}s" '
+                f'repeatCount="indefinite"')
 
-    # Fractions of one cycle. A request owns [0, 1/len) of its own timeline.
-    f = 1 / len(REQUESTS)
-    k = lambda x: f"{x * f:.4f}"  # noqa: E731  position inside a slot -> keyTime
+    def cycle_anim():
+        return (f'dur="{cycle}s" begin="{BEGIN_SHIFT:.2f}s" '
+                f'repeatCount="indefinite"')
 
-    o = [f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Kun-Tai Wu, semantic model routing. Prompts from Claude Code, Codex and OpenCode enter vLLM Semantic Router, which picks a model served by vLLM, SGLang, TensorRT-LLM or Ollama.">
+    o = [f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Kurtis Wu, semantic model routing. A decision model scores candidate models served by vLLM, SGLang, TensorRT-LLM and Ollama, shows its confidence, and routes each prompt from Claude Code, Codex or OpenCode to the winner.">
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="{t['bg0']}"/><stop offset="1" stop-color="{t['bg1']}"/>
   </linearGradient>
+  <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="{t['accent']}"/><stop offset="1" stop-color="{t['hot']}"/>
+  </linearGradient>
   <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="{t['accent']}" stop-opacity="0.32"/>
+    <stop offset="0" stop-color="{t['accent']}" stop-opacity="0.30"/>
     <stop offset="1" stop-color="{t['accent']}" stop-opacity="0"/>
   </radialGradient>
   <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
@@ -110,120 +126,163 @@ def draw(t: dict) -> str:
 </defs>
 <g clip-path="url(#frame)">
   <rect width="{W}" height="{H}" fill="url(#bg)"/>
-  <rect x="410" width="{W-410}" height="{H}" fill="url(#dots)"/>
+  <rect x="396" width="{W-396}" height="{H}" fill="url(#dots)"/>
 </g>
 <rect x="1" y="1" width="{W-2}" height="{H-2}" rx="18" fill="none" stroke="{t['border']}" stroke-width="1.5"/>
 
 <!-- identity -->
-<rect x="52" y="74" width="30" height="3" rx="1.5" fill="{t['accent']}"/>
-<text x="50" y="144" font-family="{SANS}" font-size="52" font-weight="700" fill="{t['ink']}" letter-spacing="-0.5">Kun-Tai Wu</text>
-<text x="52" y="186" font-family="{SANS}" font-size="27" font-weight="600" fill="{t['sub']}">Semantic Model Routing</text>
-<text x="52" y="226" font-family="{SANS}" font-size="16" fill="{t['muted']}">Maintainer · vLLM Semantic Router</text>
-<text x="52" y="250" font-family="{SANS}" font-size="16" fill="{t['muted']}">Associate Researcher · Delta Electronics</text>
+<rect x="52" y="56" width="30" height="3" rx="1.5" fill="{t['accent']}"/>
+<text x="50" y="118" font-family="{SANS}" font-size="52" font-weight="700" fill="{t['ink']}" letter-spacing="-0.5">Kurtis Wu</text>
+<text x="52" y="156" font-family="{SANS}" font-size="26" font-weight="600" fill="{t['sub']}">Semantic Model Routing</text>
+<text x="52" y="188" font-family="{SANS}" font-size="15" fill="{t['muted']}">Maintainer · vLLM Semantic Router</text>
+<text x="52" y="210" font-family="{SANS}" font-size="15" fill="{t['muted']}">Associate Researcher · Delta Electronics</text>
+''']
 
+    chip_x = 50
+    for value, label in PROOF:
+        chip_w = 150 if len(value) > 8 else 128
+        o.append(f'''<rect x="{chip_x}" y="236" width="{chip_w}" height="46" rx="10" fill="{t['chip']}" stroke="{t['line']}" stroke-width="1.1"/>
+<text x="{chip_x + 13}" y="257" font-family="{MONO}" font-size="15" font-weight="700" fill="{t['hot']}">{value}</text>
+<text x="{chip_x + 13}" y="273" font-family="{SANS}" font-size="10.5" fill="{t['muted']}">{label}</text>
+''')
+        chip_x += chip_w + 12
+
+    o.append(f'''
 <!-- column labels -->
-<text x="{SRC_X0}" y="{SRC_YS[0] - 28}" font-family="{MONO}" font-size="11" fill="{t['muted']}" letter-spacing="1.5">AGENTS</text>
-<text x="{CARD_X0}" y="{CARD_TOP - 12}" font-family="{MONO}" font-size="11" fill="{t['muted']}" letter-spacing="1.5">MODELS</text>
-<text x="{(RTR_X0 + RTR_X1) // 2}" y="{H - 30}" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" letter-spacing="1">cloud · data center · edge</text>
+<text x="{SRC_X0}" y="{SRC_YS[0] - 30}" font-family="{MONO}" font-size="11" fill="{t['muted']}" letter-spacing="1.5">AGENTS</text>
+<text x="{CARD_X0}" y="{CARD_TOP - 14}" font-family="{MONO}" font-size="11" fill="{t['muted']}" letter-spacing="1.5">CANDIDATES · p</text>
 
 <!-- wiring -->
-''']
+''')
     for i in range(len(ENGINES)):
         o.append(f'<path d="{branch(i)}" fill="none" stroke="{t["line"]}" stroke-width="1.5"/>\n')
-
     for s_ in range(len(SOURCES)):
         o.append(f'<path d="{intake(s_)}" fill="none" stroke="{t["line"]}" stroke-width="1.5"/>\n')
 
-    # agent sources: the sending agent lights up, a packet travels to the router
     for s_, name in enumerate(SOURCES):
         y = SRC_YS[s_]
-        o.append(f'''<rect x="{SRC_X0}" y="{y-15}" width="{SRC_X1-SRC_X0}" height="30" rx="15" fill="{t['chip']}" stroke="{t['line']}" stroke-width="1.2"/>
-<text x="{(SRC_X0+SRC_X1)//2}" y="{y+5}" text-anchor="middle" font-family="{SANS}" font-size="13" font-weight="600" fill="{t['ink']}">{name}</text>
-''')
-    for i, (prompt, _, _) in enumerate(REQUESTS):
-        s_ = SOURCE_OF[i]
-        y = SRC_YS[s_]
-        o.append(f'''<rect x="{SRC_X0}" y="{y-15}" width="{SRC_X1-SRC_X0}" height="30" rx="15" fill="none" stroke="{t['accent']}" stroke-width="2" opacity="0">
-  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.30)};{k(.45)};1" {anim(i)}/>
-</rect>
-<path d="{intake(s_)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
-  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.06)};{k(.26)};{k(.42)};1" {anim(i)}/>
-</path>
-<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
-  <animateMotion path="{intake(s_)}" keyPoints="0;0;1;1" keyTimes="0;{k(.04)};{k(.28)};1" calcMode="linear" {anim(i)}/>
-  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.27)};{k(.29)};1" {anim(i)}/>
-</circle>
-<text x="{(RTR_X0+RTR_X1)//2}" y="{RTR_Y0-14}" text-anchor="middle" font-family="{MONO}" font-size="11.5" fill="{t['ink']}" opacity="0">“{escape(prompt)}”
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.22)};{k(.30)};{k(.92)};{k(1.0)};1" {anim(i)}/>
-</text>
+        o.append(f'''<rect x="{SRC_X0}" y="{y-16}" width="{SRC_X1-SRC_X0}" height="32" rx="16" fill="{t['chip']}" stroke="{t['line']}" stroke-width="1.2"/>
+<text x="{(SRC_X0+SRC_X1)//2}" y="{y+5}" text-anchor="middle" font-family="{SANS}" font-size="13.5" font-weight="600" fill="{t['ink']}">{name}</text>
 ''')
 
-    # router
-    cx = (RTR_X0 + RTR_X1) // 2
-    o.append(f'''<ellipse cx="{cx}" cy="{MID_Y}" rx="140" ry="90" fill="url(#halo)">
-  <animate attributeName="opacity" values="0.5;1;0.5" dur="{SLOT}s" repeatCount="indefinite"/>
-</ellipse>
-<rect x="{RTR_X0}" y="{RTR_Y0}" width="{RTR_X1-RTR_X0}" height="{RTR_Y1-RTR_Y0}" rx="12" fill="{t['box']}" stroke="{t['accent']}" stroke-width="1.5"/>
-<text x="{cx}" y="{RTR_Y0+26}" text-anchor="middle" font-family="{SANS}" font-size="15" font-weight="600" fill="{t['ink']}">Semantic Router</text>
-<line x1="{RTR_X0+12}" y1="{RTR_Y0+70}" x2="{RTR_X1-12}" y2="{RTR_Y0+70}" stroke="{t['line']}" stroke-width="1"/>
+    for i, (prompt, s_, scores, note) in enumerate(REQUESTS):
+        y = SRC_YS[s_]
+        winner = max(range(len(scores)), key=lambda j: scores[j])
+        o.append(f'''<rect x="{SRC_X0}" y="{y-16}" width="{SRC_X1-SRC_X0}" height="32" rx="16" fill="none" stroke="{t['accent']}" stroke-width="2" opacity="0">
+  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.34)};{k(.5)};1" {anim(i)}/>
+</rect>
+<path d="{intake(s_)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
+  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.06)};{k(.3)};{k(.46)};1" {anim(i)}/>
+</path>
+<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
+  <animateMotion path="{intake(s_)}" keyPoints="0;0;1;1" keyTimes="0;{k(.04)};{k(.3)};1" calcMode="linear" {anim(i)}/>
+  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.04)};{k(.29)};{k(.31)};1" {anim(i)}/>
+</circle>
+<text x="{(RTR_X0+RTR_X1)//2}" y="{RTR_Y0-16}" text-anchor="middle" font-family="{MONO}" font-size="13" fill="{t['ink']}" opacity="0">“{escape(prompt)}”
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.2)};{k(.3)};{k(.94)};{k(1.0)};1" {anim(i)}/>
+</text>
+<path d="{branch(winner)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.66)};{k(.74)};{k(.96)};{k(1.18)};1" {anim(i)}/>
+</path>
+<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
+  <animateMotion path="{branch(winner)}" keyPoints="0;0;1;1" keyTimes="0;{k(.68)};{k(.96)};1" calcMode="linear" {anim(i)}/>
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.67)};{k(.69)};{k(.96)};{k(.98)};1" {anim(i)}/>
+</circle>
 ''')
-    pill_w, gap = 50, 4
+
+    cx = (RTR_X0 + RTR_X1) // 2
+    o.append(f'''<ellipse cx="{cx}" cy="{MID_Y}" rx="150" ry="104" fill="url(#halo)">
+  <animate attributeName="opacity" values="0.5;1;0.5" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
+</ellipse>
+<rect x="{RTR_X0}" y="{RTR_Y0}" width="{RTR_X1-RTR_X0}" height="{RTR_Y1-RTR_Y0}" rx="14" fill="{t['box']}" stroke="{t['accent']}" stroke-width="1.6"/>
+<text x="{cx}" y="{RTR_Y0+28}" text-anchor="middle" font-family="{SANS}" font-size="16" font-weight="700" fill="{t['ink']}">Decision Model</text>
+''')
+    pill_w, gap = 62, 6
     px0 = cx - (3 * pill_w + 2 * gap) // 2
     for s, name in enumerate(SIGNALS):
         x = px0 + s * (pill_w + gap)
-        o.append(f'<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="18" rx="9" fill="none" stroke="{t["line"]}" stroke-width="1"/>\n')
-        # light each signal in turn, once per request
-        on0, on1 = .30 + s * .09, .35 + s * .09
-        o.append(f'''<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="18" rx="9" fill="{t['accent']}" fill-opacity="0.25" stroke="{t['accent']}" stroke-width="1" opacity="0">
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{on0:.2f};{on1:.2f};0.90;0.98;1" dur="{SLOT}s" repeatCount="indefinite"/>
+        on0, on1 = .32 + s * .09, .37 + s * .09
+        o.append(f'''<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="20" rx="10" fill="none" stroke="{t['line']}" stroke-width="1"/>
+<rect x="{x}" y="{RTR_Y0+40}" width="{pill_w}" height="20" rx="10" fill="{t['accent']}" fill-opacity="0.25" stroke="{t['accent']}" stroke-width="1" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{on0:.2f};{on1:.2f};0.92;0.99;1" dur="{SLOT}s" begin="{BEGIN_SHIFT:.2f}s" repeatCount="indefinite"/>
 </rect>
-<text x="{x + pill_w // 2}" y="{RTR_Y0+53}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="{t['sub']}">{name}</text>
+<text x="{x + pill_w // 2}" y="{RTR_Y0+54}" text-anchor="middle" font-family="{MONO}" font-size="10.5" fill="{t['sub']}">{name}</text>
 ''')
-    for i, (_, decision, _) in enumerate(REQUESTS):
-        o.append(f'''<text x="{cx}" y="{RTR_Y0+90}" text-anchor="middle" font-family="{MONO}" font-size="11.5" font-weight="600" fill="{t['hot']}" opacity="0">{escape(decision)}
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.58)};{k(.64)};{k(.97)};{k(1.0)};1" {anim(i)}/>
+    o.append(f'<line x1="{RTR_X0+14}" y1="{RTR_Y0+76}" x2="{RTR_X1-14}" y2="{RTR_Y0+76}" stroke="{t["line"]}" stroke-width="1"/>\n')
+    for i, (_, _, scores, note) in enumerate(REQUESTS):
+        conf = max(scores)
+        o.append(f'''<text x="{cx}" y="{RTR_Y0+118}" text-anchor="middle" font-family="{MONO}" font-size="30" font-weight="700" fill="{t['hot']}" opacity="0">p = {conf:.2f}
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.56)};{k(.64)};{k(.97)};{k(1.0)};1" {anim(i)}/>
+</text>
+<text x="{cx}" y="{RTR_Y0+140}" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{t['muted']}" opacity="0">{escape(note)}
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.6)};{k(.68)};{k(.97)};{k(1.0)};1" {anim(i)}/>
 </text>
 ''')
 
-    # packets: router -> engine, with the branch lit underneath
-    for i, (_, _, e) in enumerate(REQUESTS):
-        o.append(f'''<path d="{branch(e)}" fill="none" stroke="{t['accent']}" stroke-width="2.5" opacity="0" filter="url(#glow)">
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.62)};{k(.70)};{k(.92)};{k(1.15)};1" {anim(i)}/>
-</path>
-<circle r="5" fill="{t['hot']}" opacity="0" filter="url(#glow)">
-  <animateMotion path="{branch(e)}" keyPoints="0;0;1;1" keyTimes="0;{k(.64)};{k(.92)};1" calcMode="linear" {anim(i)}/>
-  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.63)};{k(.65)};{k(.92)};{k(.94)};1" {anim(i)}/>
-</circle>
+    for j, (name, tag) in enumerate(ENGINES):
+        y0 = card_cy(j) - CARD_H // 2
+        widths = [round(BAR_W * REQUESTS[i][2][j]) for i in range(n)]
+        vals, times = [widths[0]], [0.0]
+        for i in range(n):
+            nxt = widths[(i + 1) % n]
+            vals += [widths[i], nxt]
+            times += [(i + 1) * f - 0.02 * f,
+                      min((i + 1) * f + 0.06 * f, 1.0)]
+        vals_s = ";".join(str(v) for v in vals)
+        times_s = ";".join(f"{v:.4f}" for v in times)
+        splines = ";".join(["0.4 0 0.2 1"] * (len(vals) - 1))
+        o.append(f'''<rect x="{CARD_X0}" y="{y0}" width="{CARD_X1-CARD_X0}" height="{CARD_H}" rx="10" fill="{t['box']}" stroke="{t['line']}" stroke-width="1.2"/>
+<text x="{CARD_X0+14}" y="{y0+20}" font-family="{SANS}" font-size="14" font-weight="700" fill="{t['ink']}">{name}</text>
+<text x="{CARD_X0+14}" y="{y0+35}" font-family="{MONO}" font-size="10" fill="{t['muted']}">{tag}</text>
+<rect x="{CARD_X0+14}" y="{y0+41}" width="{BAR_W}" height="4" rx="2" fill="{t['track']}"/>
+<rect x="{CARD_X0+14}" y="{y0+41}" width="{widths[0]}" height="4" rx="2" fill="url(#bar)">
+  <animate attributeName="width" values="{vals_s}" keyTimes="{times_s}" calcMode="spline" keySplines="{splines}" {cycle_anim()}/>
+</rect>
+''')
+        for i in range(n):
+            winner = max(range(len(ENGINES)),
+                         key=lambda m: REQUESTS[i][2][m]) == j
+            o.append(f'''<text x="{CARD_X1-14}" y="{y0+20}" text-anchor="end" font-family="{MONO}" font-size="13" font-weight="700" fill="{t['hot'] if winner else t['muted']}" opacity="0">{REQUESTS[i][2][j]:.2f}
+  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;{k(.1)};{k(.97)};{k(1.0)};1" {anim(i)}/>
+</text>
+''')
+            if winner:
+                o.append(f'''<rect x="{CARD_X0}" y="{y0}" width="{CARD_X1-CARD_X0}" height="{CARD_H}" rx="10" fill="none" stroke="{t['hot']}" stroke-width="2" opacity="0">
+  <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{k(.62)};{k(.7)};{k(1.0)};{k(1.25)};1" {anim(i)}/>
+</rect>
 ''')
 
-    # engine cards with load bars
-    for i, (name, tag, rest) in enumerate(ENGINES):
-        y0 = card_cy(i) - CARD_H // 2
-        req = next(r for r, (_, _, e) in enumerate(REQUESTS) if e == i)
-        a = anim(req)
-        w0, w1 = int(BAR_W * rest), int(BAR_W * min(rest + 0.45, 0.95))
-        o.append(f'''<rect x="{CARD_X0}" y="{y0}" width="{CARD_X1-CARD_X0}" height="{CARD_H}" rx="10" fill="{t['box']}" stroke="{t['line']}" stroke-width="1.2"/>
-<rect x="{CARD_X0}" y="{y0}" width="{CARD_X1-CARD_X0}" height="{CARD_H}" rx="10" fill="none" stroke="{t['hot']}" stroke-width="2" opacity="0">
-  <animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;{k(.90)};{k(.96)};{k(1.6)};1" {a}/>
-</rect>
-<text x="{CARD_X0+14}" y="{y0+20}" font-family="{SANS}" font-size="14" font-weight="700" fill="{t['ink']}">{name}</text>
-<text x="{CARD_X0+14}" y="{y0+34}" font-family="{MONO}" font-size="10" fill="{t['muted']}">{tag}</text>
-<circle cx="{CARD_X1-16}" cy="{y0+15}" r="3.5" fill="{t['hot']}">
-  <animate attributeName="opacity" values="1;0.35;1" dur="{1.6 + i * 0.4:.1f}s" repeatCount="indefinite"/>
+    strip_y = 288
+    o.append(f'<text x="{SRC_X0}" y="{strip_y}" font-family="{MONO}" font-size="11" fill="{t["muted"]}">engines</text>\n')
+    x = SRC_X0 + 58
+    for j, engine in enumerate(["vLLM", "SGLang", "TensorRT-LLM", "Ollama"]):
+        o.append(f'''<circle cx="{x}" cy="{strip_y-4}" r="3.5" fill="{t['hot']}">
+  <animate attributeName="opacity" values="1;0.3;1" dur="2.4s" begin="{BEGIN_SHIFT + j * 0.6:.2f}s" repeatCount="indefinite"/>
 </circle>
-<rect x="{CARD_X0+14}" y="{y0+40}" width="{BAR_W}" height="3" rx="1.5" fill="{t['track']}"/>
-<rect x="{CARD_X0+14}" y="{y0+40}" width="{w0}" height="3" rx="1.5" fill="{t['accent']}">
-  <animate attributeName="width" values="{w0};{w0};{w1};{w0};{w0}" keyTimes="0;{k(.92)};{k(1.05)};{k(2.4)};1" {a}/>
-</rect>
+<text x="{x+9}" y="{strip_y}" font-family="{MONO}" font-size="11" fill="{t['muted']}">{engine}</text>
 ''')
+        x += 18 + len(engine) * 7 + 16
+    o.append(f'<text x="{CARD_X1}" y="{strip_y}" text-anchor="end" font-family="{MONO}" font-size="11" fill="{t["muted"]}">cost-aware · load-aware · SLO p99 &lt; 50 ms</text>\n')
 
     o.append("</svg>\n")
     return "".join(o)
 
 
-if __name__ == "__main__":
-    root = Path(__file__).resolve().parent.parent / "assets"
-    root.mkdir(exist_ok=True)
+def main():
+    global BEGIN_SHIFT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview-at", type=float, default=0.0,
+                        help="shift animation so a still render shows t seconds")
+    parser.add_argument("--out-dir", default=None)
+    args = parser.parse_args()
+    BEGIN_SHIFT = -args.preview_at
+    root = Path(args.out_dir) if args.out_dir else \
+        Path(__file__).resolve().parent.parent / "assets"
+    root.mkdir(parents=True, exist_ok=True)
     for name, theme in THEMES.items():
         (root / f"banner-{name}.svg").write_text(draw(theme), encoding="utf-8")
-        print(f"wrote assets/banner-{name}.svg")
+        print(f"wrote {root / f'banner-{name}.svg'}")
+
+
+if __name__ == "__main__":
+    main()
